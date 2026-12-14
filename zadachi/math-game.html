@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Math Game</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    .container {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.12);
+      padding: 40px 50px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+    }
+    h1 {
+      font-size: 28px;
+      margin-bottom: 8px;
+      color: #1a1a1a;
+    }
+    .info {
+      color: #555;
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+    .scores {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      margin: 16px 0 24px;
+      font-size: 15px;
+    }
+    .scores span {
+      font-weight: 600;
+    }
+    .correct-count { color: #22c55e; }
+    .wrong-count { color: #ef4444; }
+    .question {
+      font-size: 32px;
+      font-weight: 600;
+      margin: 28px 0;
+      color: #111;
+      min-height: 48px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 14px 16px;
+      font-size: 16px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus {
+      border-color: #4ade80;
+    }
+    .btn {
+      display: inline-block;
+      margin-top: 16px;
+      padding: 12px 36px;
+      font-size: 16px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .btn:active {
+      transform: scale(0.97);
+    }
+    .btn-submit {
+      background: #22c55e;
+      color: white;
+    }
+    .btn-submit:hover {
+      background: #16a34a;
+    }
+    .btn-next, .btn-restart {
+      background: #3b82f6;
+      color: white;
+      margin: 8px;
+    }
+    .btn-next:hover, .btn-restart:hover {
+      background: #2563eb;
+    }
+    .btn-exit {
+      background: #6b7280;
+      color: white;
+      margin: 8px;
+    }
+    .btn-exit:hover {
+      background: #4b5563;
+    }
+    .feedback {
+      margin-top: 18px;
+      font-size: 18px;
+      font-weight: 600;
+      min-height: 28px;
+    }
+    .feedback.correct { color: #22c55e; }
+    .feedback.wrong { color: #ef4444; }
+    .progress {
+      margin: 12px 0;
+      font-size: 14px;
+      color: #666;
+    }
+    .hidden { display: none; }
+    .timer {
+      font-size: 15px;
+      color: #555;
+      margin-bottom: 8px;
+    }
+    .final-message {
+      font-size: 20px;
+      margin: 20px 0;
+      line-height: 1.5;
+    }
+    .level-name {
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Math Game</h1>
+
+    <div id="game-area">
+      <div class="info">Уровень: <span id="level-name" class="level-name">начальный</span></div>
+      <div class="timer">Осталось времени: <span id="time-left">5:00</span></div>
+      <div class="progress">Вопрос <span id="question-num">1</span> из 10</div>
+
+      <div class="scores">
+        <div>Правильно: <span id="correct-count" class="correct-count">0</span></div>
+        <div>Неправильно: <span id="wrong-count" class="wrong-count">0</span></div>
+      </div>
+
+      <div class="question" id="question">?</div>
+
+      <input type="text" id="answer-input" placeholder="Введите ваш ответ" autocomplete="off">
+      <br>
+      <button class="btn btn-submit" id="submit-btn">Ответить</button>
+
+      <div class="feedback" id="feedback"></div>
+    </div>
+
+    <div id="level-end" class="hidden">
+      <div class="final-message" id="level-end-msg"></div>
+      <button class="btn btn-next" id="next-level-btn">Следующий уровень</button>
+      <button class="btn btn-restart" id="restart-btn">Начать заново</button>
+      <button class="btn btn-exit" id="exit-btn">Выйти</button>
+    </div>
+
+    <div id="game-over" class="hidden">
+      <div class="final-message" id="game-over-msg"></div>
+      <button class="btn btn-restart" id="restart-btn2">Играть снова</button>
+      <button class="btn btn-exit" id="exit-btn2">Выйти</button>
+    </div>
+  </div>
+
+  <script>
+    const LEVELS = ["начальный", "средний", "продвинутый"];
+    const QUESTIONS_PER_LEVEL = 10;
+    const PASS_THRESHOLD = 0.8; 
+    const LEVEL_TIME = 5 * 60; 
+
+    let currentLevelIndex = 0;
+    let questionIndex = 0;
+    let correctCount = 0;
+    let wrongCount = 0;
+    let usedQuestions = new Set();
+    let currentAnswer = null;
+    let timerInterval = null;
+    let timeLeft = LEVEL_TIME;
+    let gameActive = true;
+
+    const levelNameEl = document.getElementById("level-name");
+    const questionEl = document.getElementById("question");
+    const answerInput = document.getElementById("answer-input");
+    const submitBtn = document.getElementById("submit-btn");
+    const feedbackEl = document.getElementById("feedback");
+    const correctCountEl = document.getElementById("correct-count");
+    const wrongCountEl = document.getElementById("wrong-count");
+    const questionNumEl = document.getElementById("question-num");
+    const timeLeftEl = document.getElementById("time-left");
+    const gameArea = document.getElementById("game-area");
+    const levelEnd = document.getElementById("level-end");
+    const levelEndMsg = document.getElementById("level-end-msg");
+    const nextLevelBtn = document.getElementById("next-level-btn");
+    const gameOver = document.getElementById("game-over");
+    const gameOverMsg = document.getElementById("game-over-msg");
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function generateArithmetic() {
+      const ops = ["+", "-", "*", "/"];
+      let a, b, op, question, answer;
+
+      do {
+        op = ops[randInt(0, 3)];
+        if (op === "+") {
+          a = randInt(1, 50);
+          b = randInt(1, 50);
+          answer = a + b;
+        } else if (op === "-") {
+          a = randInt(10, 100);
+          b = randInt(1, a);
+          answer = a - b;
+        } else if (op === "*") {
+          a = randInt(2, 15);
+          b = randInt(2, 12);
+          answer = a * b;
+        } else { 
+          b = randInt(2, 12);
+          answer = randInt(2, 15);
+          a = b * answer; // гарантируем целое
+        }
+        question = `${a} ${op} ${b}`;
+      } while (usedQuestions.has(question));
+
+      usedQuestions.add(question);
+      return { question, answer: String(answer) };
+    }
+
+    function generateComparison() {
+      const ops = [">", "<", ">=", "<=", "==", "!="];
+      let a, b, op, question, answer;
+
+      do {
+        a = randInt(1, 50);
+        b = randInt(1, 50);
+        op = ops[randInt(0, 5)];
+        question = `${a} ${op} ${b}`;
+
+        let result;
+        switch (op) {
+          case ">": result = a > b; break;
+          case "<": result = a < b; break;
+          case ">=": result = a >= b; break;
+          case "<=": result = a <= b; break;
+          case "==": result = a == b; break;
+          case "!=": result = a != b; break;
+        }
+        answer = result ? "true" : "false";
+      } while (usedQuestions.has(question));
+
+      usedQuestions.add(question);
+      return { question, answer };
+    }
+
+    function generateAdvanced() {
+
+      const type = randInt(0, 2);
+
+      if (type === 0) {
+
+        const vals = [true, false];
+        const a = vals[randInt(0, 1)];
+        const b = vals[randInt(0, 1)];
+        const op = randInt(0, 1) === 0 ? "&&" : "||";
+        const question = `${a} ${op} ${b}`;
+        const answer = (op === "&&" ? (a && b) : (a || b)) ? "true" : "false";
+        if (usedQuestions.has(question)) return generateAdvanced();
+        usedQuestions.add(question);
+        return { question, answer };
+      } else if (type === 1) {
+
+        const a = randInt(0, 15);
+        const b = randInt(0, 15);
+        const ops = ["&", "|", "^"];
+        const op = ops[randInt(0, 2)];
+        const question = `${a} ${op} ${b}`;
+        let answer;
+        if (op === "&") answer = a & b;
+        else if (op === "|") answer = a | b;
+        else answer = a ^ b;
+        if (usedQuestions.has(question)) return generateAdvanced();
+        usedQuestions.add(question);
+        return { question, answer: String(answer) };
+      } else {
+
+        if (randInt(0, 1) === 0) {
+          const num = randInt(0, 31);
+          const question = `bin(${num})`; // "Какое двоичное представление у N?"
+          const answer = num.toString(2);
+          if (usedQuestions.has(question)) return generateAdvanced();
+          usedQuestions.add(question);
+          return { question: `Двоичное представление числа ${num}`, answer };
+        } else {
+          const num = randInt(0, 31);
+          const bin = num.toString(2);
+          const question = `dec(${bin})`;
+          if (usedQuestions.has(question)) return generateAdvanced();
+          usedQuestions.add(question);
+          return { question: `Десятичное значение числа 0b${bin}`, answer: String(num) };
+        }
+      }
+    }
+
+    function generateQuestion() {
+      const level = LEVELS[currentLevelIndex];
+      if (level === "начальный") {
+        return generateArithmetic();
+      } else if (level === "средний") {
+
+        return randInt(0, 1) === 0 ? generateArithmetic() : generateComparison();
+      } else {
+
+        const r = randInt(0, 3);
+        if (r === 0) return generateArithmetic();
+        if (r === 1) return generateComparison();
+        return generateAdvanced();
+      }
+    }
+
+    function updateUI() {
+      levelNameEl.textContent = LEVELS[currentLevelIndex];
+      correctCountEl.textContent = correctCount;
+      wrongCountEl.textContent = wrongCount;
+      questionNumEl.textContent = questionIndex + 1;
+    }
+
+    function formatTime(seconds) {
+      const m = Math.floor(seconds / 60);
+      const s = seconds % 60;
+      return `${m}:${s.toString().padStart(2, "0")}`;
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      timeLeft = LEVEL_TIME;
+      timeLeftEl.textContent = formatTime(timeLeft);
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        timeLeftEl.textContent = formatTime(timeLeft);
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          endLevel(false); // time out = fail
+        }
+      }, 1000);
+    }
+
+    function showQuestion() {
+      if (questionIndex >= QUESTIONS_PER_LEVEL) {
+        endLevel(true);
+        return;
+      }
+      const q = generateQuestion();
+      currentAnswer = q.answer.toLowerCase().trim();
+      questionEl.textContent = q.question;
+      answerInput.value = "";
+      feedbackEl.textContent = "";
+      feedbackEl.className = "feedback";
+      answerInput.focus();
+      updateUI();
+    }
+
+    function checkAnswer() {
+      if (!gameActive) return;
+      const userAns = answerInput.value.trim().toLowerCase();
+      if (userAns === "") return;
+
+      if (userAns === currentAnswer) {
+        correctCount++;
+        feedbackEl.textContent = "Правильно!";
+        feedbackEl.className = "feedback correct";
+      } else {
+        wrongCount++;
+        feedbackEl.textContent = `Неправильно! Правильный ответ: ${currentAnswer}`;
+        feedbackEl.className = "feedback wrong";
+      }
+      updateUI();
+
+      questionIndex++;
+      setTimeout(() => {
+        if (questionIndex >= QUESTIONS_PER_LEVEL) {
+          endLevel(true);
+        } else {
+          showQuestion();
+        }
+      }, 1200);
+    }
+
+    function endLevel(completed) {
+      clearInterval(timerInterval);
+      gameActive = false;
+      gameArea.classList.add("hidden");
+
+      const accuracy = correctCount / QUESTIONS_PER_LEVEL;
+      const passed = completed && accuracy >= PASS_THRESHOLD;
+
+      if (currentLevelIndex === LEVELS.length - 1 && passed) {
+
+        gameOver.classList.remove("hidden");
+        gameOverMsg.innerHTML = `🎉 Поздравляем!<br>Вы успешно прошли все уровни!<br><br>
+          Правильных ответов: ${correctCount}<br>
+          Неправильных: ${wrongCount}`;
+      } else if (passed) {
+
+        levelEnd.classList.remove("hidden");
+        levelEndMsg.innerHTML = `Уровень «${LEVELS[currentLevelIndex]}» пройден!<br>
+          Правильных: ${correctCount} из ${QUESTIONS_PER_LEVEL} (${Math.round(accuracy * 100)}%)<br><br>
+          Вы можете перейти на следующий уровень.`;
+        nextLevelBtn.classList.remove("hidden");
+      } else {
+
+        levelEnd.classList.remove("hidden");
+        nextLevelBtn.classList.add("hidden");
+        const reason = !completed ? "Время вышло!" : `Недостаточно правильных ответов (${Math.round(accuracy * 100)}% < 80%)`;
+        levelEndMsg.innerHTML = `${reason}<br>
+          Правильных: ${correctCount} из ${QUESTIONS_PER_LEVEL}<br><br>
+          Попробуйте ещё раз или выйдите из игры.`;
+      }
+    }
+
+    function startLevel() {
+      questionIndex = 0;
+      correctCount = 0;
+      wrongCount = 0;
+      usedQuestions.clear();
+      gameActive = true;
+      gameArea.classList.remove("hidden");
+      levelEnd.classList.add("hidden");
+      gameOver.classList.add("hidden");
+      startTimer();
+      showQuestion();
+    }
+
+    function nextLevel() {
+      currentLevelIndex++;
+      startLevel();
+    }
+
+    function restartGame() {
+      currentLevelIndex = 0;
+      startLevel();
+    }
+
+    function exitGame() {
+      clearInterval(timerInterval);
+      gameArea.classList.add("hidden");
+      levelEnd.classList.add("hidden");
+      gameOver.classList.remove("hidden");
+      gameOverMsg.innerHTML = "Игра завершена.<br>Спасибо за участие!";
+      document.getElementById("restart-btn2").classList.remove("hidden");
+    }
+
+
+    submitBtn.addEventListener("click", checkAnswer);
+    answerInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") checkAnswer();
+    });
+
+    nextLevelBtn.addEventListener("click", nextLevel);
+    document.getElementById("restart-btn").addEventListener("click", restartGame);
+    document.getElementById("exit-btn").addEventListener("click", exitGame);
+    document.getElementById("restart-btn2").addEventListener("click", restartGame);
+    document.getElementById("exit-btn2").addEventListener("click", () => {
+      gameOverMsg.innerHTML = "До встречи!";
+      document.getElementById("restart-btn2").classList.add("hidden");
+      document.getElementById("exit-btn2").classList.add("hidden");
+    });
+
+
+    startLevel();
+  </script>
+</body>
+</html>
